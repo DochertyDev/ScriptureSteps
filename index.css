@@ -465,3 +465,85 @@ footer button,
     transition: none !important;
   }
 }
+
+.transfer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-block: 1px solid var(--line);
+  padding: 21px 0;
+  margin: -16px 0 32px;
+  overflow-wrap: anywhere;
+}
+.transfer h3 {
+  margin-bottom: 5px;
+}
+.transfer > nav {
+  flex-wrap: wrap;
+}
+.transfer > nav button:first-child {
+  border: 1px solid #9bac9d;
+  padding: 0 12px;
+  min-height: 48px;
+}
+.transfer svg {
+  margin-right: 7px;
+}
+.transfer [role="alert"] {
+  color: #8c3623;
+}
+.transfer h2 {
+  margin-top: 6px;
+}
+.transfer table {
+  width: 100%;
+  font-size: 14px;
+  border-collapse: collapse;
+  margin: 19px 0;
+}
+.transfer th,
+.transfer td {
+  font-weight: normal;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+  padding: 9px 5px;
+}
+.transfer th[scope="row"] {
+  text-align: left;
+  padding-left: 0;
+}
+.transfer thead {
+  color: var(--sub);
+  font-size: 13px;
+}
+.transfer tr > :last-child {
+  background: var(--pale);
+  padding-right: 9px;
+  font-weight: 600;
+}
+.transfer p {
+  font-size: 15px;
+  margin: 0;
+}
+.transfer .save-copy {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 0;
+  font-size: 15px;
+}
+.transfer dialog nav {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 17px;
+  margin-top: 13px;
+}
+@media (max-width: 600px) {
+  .transfer {
+    margin-top: 0;
+  }
+  .transfer > nav button {
+    font-size: 14px;
+  }
+}

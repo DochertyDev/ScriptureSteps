@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BIBLE_BOOKS } from './constants';
 import { BibleBook, UserProgress } from './types';
 
@@ -48,15 +48,28 @@ function load() {
 export function useProgress() {
   const [{ progress, blocked }, setState] = useState(load);
   const [failed, setFailed] = useState(false);
+  const stored = useRef<string | null>(null);
   useEffect(() => {
     if (blocked) return;
     try {
-      localStorage.setItem(key, JSON.stringify(progress));
+      const next = JSON.stringify(progress);
+      if (next !== stored.current) localStorage.setItem(key, next);
+      stored.current = next;
       setFailed(false);
     } catch {
       setFailed(true);
     }
   }, [progress, blocked]);
+  // Commit before displaying the replacement. A failed write leaves both copies intact.
+  function restore(progress: UserProgress) {
+    if (blocked || localStorage.getItem(key) !== stored.current)
+      throw Error('Saved progress changed or is unreadable. Reload before restoring.');
+    const next = JSON.stringify(progress);
+    localStorage.setItem(key, next);
+    stored.current = next;
+    setFailed(false);
+    setState({ progress, blocked: false });
+  }
   function update(changes: Partial<UserProgress>) {
     const lastUpdated = new Date().toISOString();
     setState((old) => ({ ...old, progress: { ...old.progress, ...changes, lastUpdated } }));
@@ -64,6 +77,7 @@ export function useProgress() {
   return {
     progress,
     update,
+    restore,
     warning: blocked
       ? 'Saved progress could not be read. It has been left untouched. Changes here will not be saved.'
       : failed

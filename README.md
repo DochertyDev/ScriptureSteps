@@ -26,7 +26,7 @@ ScriptureSteps
 <br />
 
 <p align="center">
-  <img src="images/ScriptureStepsScreenshot.png" alt="ScriptureSteps on desktop with a sample bookmark at Luke 8:15, chapter marks, word-weighted progress and the book index" width="900">
+  <img src="images/ScriptureStepsScreenshot.png" alt="ScriptureSteps on desktop with a sample bookmark at Luke 8:15, chapter marks, word-weighted progress, backup controls and the book index" width="900">
 </p>
 
 ---
@@ -50,7 +50,7 @@ ScriptureSteps
 
 ScriptureSteps saves your place in the Bible down to the verse. As you mark chapters read, it estimates how much of the Bible you’ve covered by word count. Each chapter counts for an equal share of its book’s estimated words.
 
-Your progress stays in this browser’s `localStorage`. No account is required. Progress doesn’t sync across devices, and clearing site data removes it.
+Your progress stays in this browser’s `localStorage`. No account is required. Progress doesn’t sync across devices, and clearing site data removes it. Save a backup before changing browsers or devices.
 
 ### Features
 
@@ -59,6 +59,7 @@ Your progress stays in this browser’s `localStorage`. No account is required. 
 - Search all 66 books, filter by testament and compare book lengths in the index.
 - Mark individual chapters or entire books as read and record book completion dates.
 - Keep favorite books and chapters together for quick access.
+- Save a private backup file and compare it with this browser’s progress before restoring.
 
 ## 🚀 Quick Start (Local Development)
 
@@ -101,6 +102,15 @@ This project includes a simple build process for local development. **But it is 
 4. Select a book to see its chapters. Use **Mark all read** or **Mark all unread** to update the whole book. When all chapters are read, you can enter a **Completion date**.
 5. Choose **Favorite book** or **Favorite chapter** in the relevant details view. Open **Favorites** to jump back to a saved book or chapter.
 
+### Move progress to another device
+
+1. Below the progress summary, choose **Save backup**. Keep the downloaded JSON file somewhere private. It contains your bookmark, chapter marks, favorite books and chapters, completion dates and last update time in plain text.
+2. Transfer the file to your other device. Open ScriptureSteps there and choose **Restore from file**.
+3. Compare **This browser** with **Backup**. Choose **Save current progress first** if you want a copy of the existing progress. Check that the download finished before continuing.
+4. Choose **Replace progress** to overwrite this browser’s record, or **Cancel** to leave it unchanged. Restoring replaces the whole record, including when the backup is empty. It does not merge records or keep devices in sync.
+
+ScriptureSteps reads the file locally. It checks the backup format, version and progress before offering a preview. If the saved record changes in another tab, reload and compare again before restoring.
+
 ## 🛠️ Technologies Used
 
 -   **React:** A JavaScript library for building user interfaces.
@@ -113,7 +123,7 @@ This project includes a simple build process for local development. **But it is 
 This application is designed with a client-first security posture.
 
 -   **Client-Side Operation:** The entire application runs in your web browser. There is no backend server that processes or stores your data.
--   **Local Data Storage:** All reading progress is stored directly in your browser's `localStorage`. This data does not leave your machine and is not transmitted over the network.
+-   **Local Data Storage:** Reading progress stays in your browser’s `localStorage` unless you save a backup file. ScriptureSteps does not upload your progress or backups.
 -   **No Authentication:** The application does not require user accounts, logins, or passwords, minimizing security risks associated with user credentials.
 
 ## ❓ Troubleshooting

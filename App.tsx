@@ -2,13 +2,14 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { UserProgress } from './types';
 import { BIBLE_BOOKS } from './constants';
 import { emptyProgress, useProgress } from './progress';
+import { Backup } from './components/Backup';
 import { BookIndex } from './components/BookIndex';
 import { Chapters } from './components/Chapters';
 import { Editor, View } from './components/Editor';
 import { Progress } from './components/Progress';
 
 export default function App() {
-  const { progress, update: updateProgress, warning } = useProgress();
+  const { progress, update: updateProgress, restore, warning } = useProgress();
   const [view, open] = useState<View | null>(null);
   const placeButton = useRef<HTMLButtonElement>(null);
   const focusPlace = useRef(false);
@@ -109,6 +110,7 @@ export default function App() {
           </section>
           <Progress marks={progress.completedChapters} />
         </div>
+        <Backup progress={progress} restore={restore} />
         <BookIndex progress={progress} open={(book) => open({ kind: 'book', book })} />
       </main>
       <footer className="row">
