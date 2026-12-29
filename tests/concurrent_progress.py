@@ -96,6 +96,7 @@ def check(browser, url, width, height):
     button(a, 'Mark all read').click()
     expect(button(a, 'Mark all unread')).to_be_visible()
     a.get_by_label('Completion date').fill('2026-06-18')
+    a.get_by_label('Completion date').blur()
     a.wait_for_function("k => JSON.parse(localStorage.getItem(k)).completedDates.luk", arg=KEY)
     button(b, 'Mark all read').click()
     expect(b.get_by_role('dialog').get_by_role('alert')).to_contain_text('Review the latest')

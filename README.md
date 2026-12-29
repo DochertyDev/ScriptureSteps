@@ -99,7 +99,7 @@ This project includes a simple build process for local development. **But it is 
 1. Choose **Set your place** or **Update place**. Select a book, enter the chapter and verse, then choose **Save place**. This moves your bookmark without marking the chapter read.
 2. Select a chapter number and choose **Mark read** or **Mark unread**. Chapter marks and favorites save immediately.
 3. Open **Books** to search by name or filter by testament. Longer bars represent more words. The green portion shows the share of each book you’ve read.
-4. Select a book to see its chapters. Use **Mark all read** or **Mark all unread** to update the whole book. When all chapters are read, you can enter a **Completion date**.
+4. Select a book to see its chapters. Use **Mark all read** or **Mark all unread** to update the whole book. When all chapters are read, enter a **Completion date** and leave the field to save it. Press Escape while editing to cancel, or choose **Clear date** to remove the saved date.
 5. Choose **Favorite book** or **Favorite chapter** in the relevant details view. Open **Favorites** to jump back to a saved book or chapter.
 
 ### Move progress to another device

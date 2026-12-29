@@ -16,6 +16,92 @@ function select<T>(items: T[], value: T, selected: boolean) {
   return selected ? [...items, value] : items.filter((item) => item !== value);
 }
 
+function CompletionDate({ book, progress, update }: Actions & { book: BibleBook }) {
+  const { id } = book;
+  const saved = progress.completedDates[id];
+  const clear = useRef<HTMLButtonElement>(null);
+  const digits = useRef('');
+  const incomplete = useRef(false);
+  const [invalid, setInvalid] = useState(false);
+
+  function commit(value?: string) {
+    return update((latest) => {
+      if (latest.completedDates[id] !== saved ||
+          latest.completedChapters[id]?.length !== book.chapters) return null;
+      const dates = { ...latest.completedDates };
+      if (value) dates[id] = value;
+      else delete dates[id];
+      return { completedDates: dates };
+    });
+  }
+
+  // The native editor owns incomplete segments. An empty value can mean
+  // "still typing", so only the explicit button may remove a saved date.
+  return (
+    <>
+      <div className="row">
+        <label htmlFor="completion-date">Completion date</label>
+        {saved && (
+          <button ref={clear} onClick={() => commit()}>Clear date</button>
+        )}
+      </div>
+      <input
+        id="completion-date"
+        type="date"
+        defaultValue={saved}
+        onFocus={() => {
+          digits.current = '';
+          incomplete.current = false;
+          setInvalid(false);
+        }}
+        onKeyDown={(event) => {
+          const input = event.currentTarget;
+          if (event.key === 'Escape') input.value = saved ?? '';
+          if (event.key === 'Tab') {
+            // Chromium can Tab to the picker icon without blurring the input.
+            // Keep normal Tab navigation between unfinished date segments.
+            const year = input.value.split('-')[0];
+            if (!event.shiftKey && (digits.current.length >= 8 || digits.current === year && year)) {
+              const next = input.closest('dialog')?.querySelector<HTMLButtonElement>('.grid button');
+              if (next) {
+                event.preventDefault();
+                next.focus();
+              }
+            }
+          } else {
+            digits.current = /^\d$/.test(event.key) ? digits.current + event.key : '';
+            incomplete.current = false;
+          }
+        }}
+        onKeyUp={(event) => {
+          // An unfinished segment such as month "0" can become "01" on blur.
+          if (/^\d$/.test(event.key)) incomplete.current = !event.currentTarget.value;
+        }}
+        onBlur={async (event) => {
+          const input = event.currentTarget;
+          const value = input.value;
+          if (clear.current && event.relatedTarget === clear.current) {
+            input.value = saved ?? '';
+            return;
+          }
+          // Chromium zero-pads unfinished years (typing 20 produces 0020).
+          const year = value.split('-')[0];
+          const partialYear = digits.current && year.startsWith('0') &&
+            year !== saved?.split('-')[0] && digits.current.length < 8 && digits.current !== year;
+          if (incomplete.current || !value || !input.validity.valid || partialYear) {
+            setInvalid(!!saved || input.validity.badInput || !!partialYear);
+            input.value = saved ?? '';
+            return;
+          }
+          if (value !== saved && !(await commit(value)) && input.value === value)
+            input.value = saved ?? '';
+        }}
+      />
+      {invalid && <small role="status">Incomplete date. No change saved.</small>}
+    </>
+  );
+}
+
 function PlaceForm({
   progress,
   initial,
@@ -145,7 +231,7 @@ export function Editor({
     dialog.current?.querySelector('h2')?.focus();
     dialog.current?.scrollTo(0, 0);
   }, [view]);
-  const { favoritedBooks, favoritedChapters, completedDates, completedChapters } = progress;
+  const { favoritedBooks, favoritedChapters, completedChapters } = progress;
   function details(book: BibleBook) {
     const id = book.id;
     const count = completedChapters[id]?.length ?? 0;
@@ -174,24 +260,12 @@ export function Editor({
           <button onClick={markBook}>{full ? 'Mark all unread' : 'Mark all read'}</button>
         </nav>
         {full && (
-          <label>
-            Completion date
-            <input
-              type="date"
-              value={completedDates[id] ?? ''}
-              onChange={(e) => {
-                const value = e.target.value;
-                update((latest) => {
-                  if (latest.completedDates[id] !== completedDates[id] ||
-                      latest.completedChapters[id]?.length !== book.chapters) return null;
-                  const dates = { ...latest.completedDates };
-                  if (value) dates[id] = value;
-                  else delete dates[id];
-                  return { completedDates: dates };
-                });
-              }}
-            />
-          </label>
+          <CompletionDate
+            key={id + (progress.completedDates[id] ?? '')}
+            book={book}
+            progress={progress}
+            update={update}
+          />
         )}
         <Chapters
           book={book}
