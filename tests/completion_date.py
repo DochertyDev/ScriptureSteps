@@ -33,6 +33,25 @@ def saved(page, expected):
     expect(page.get_by_label('Completion date')).to_have_value(expected or '')
 
 
+def partial_years(page, original):
+    before = stored(page)
+    for digits, keys in [
+        ('021520', ['ArrowLeft', 'Tab', 'Tab', 'Tab']),
+        ('021520', ['Enter', 'Tab']),
+        ('02152', ['Shift', 'Control', 'ArrowLeft', 'ArrowRight']),
+        ('0215202', ['Control', 'Shift', 'Tab', 'Tab']),
+        ('02152025', ['Backspace', '2', '0', 'Alt', 'Tab']),
+    ]:
+        date = enter(page, digits)
+        for key in keys:
+            page.keyboard.press(key)
+        # Tab can stay inside the native picker. Also exercise actual focus loss.
+        page.locator("dialog .grid button").first.focus()
+        expect(date).to_have_value(original or '')
+        assert stored(page) == before, (digits, keys)
+    saved(page, original)
+
+
 def check(browser, url, width, height):
     ctx = browser.new_context(locale='en-US', viewport=dict(width=width, height=height),
                               is_mobile=width < 500)
@@ -44,6 +63,7 @@ def check(browser, url, width, height):
     date = enter(a, '03122024')
     date.blur()
     saved(a, '2024-03-12')
+    partial_years(a, '2024-03-12')
     date = enter(a, '02152025')
     a.keyboard.press('Tab')
     expect(a.locator('dialog .grid button').first).to_be_focused()
@@ -61,6 +81,7 @@ def check(browser, url, width, height):
     saved(a, '2025-02-15')
     button(a, 'Clear date').press('Enter')
     saved(a, None)
+    partial_years(a, None)
     date = enter(a, '0215')
     date.blur()
     saved(a, None)
@@ -68,6 +89,22 @@ def check(browser, url, width, height):
     a.keyboard.press('Tab')
     expect(a.locator('dialog .grid button').first).to_be_focused()
     saved(a, '2025-02-15')
+
+    # Correct a partial year in place, including navigation before leaving.
+    date = enter(a, '031520')
+    for key in ['Backspace', '2', '0', '2', '6', 'Shift', 'Enter']:
+        a.keyboard.press(key)
+    date.blur()
+    saved(a, '2026-03-15')
+
+    # Whole-value changes from a native control bypass the key handlers.
+    date = a.get_by_label('Completion date')
+    date.fill('0020-02-15')
+    date.blur()
+    expect(date).to_have_value('2026-03-15')
+    date.fill('2024-02-29')
+    date.blur()
+    saved(a, '2024-02-29')
 
     # The existing draft and a stale Clear date must both honor newer writes.
     b.goto(url)

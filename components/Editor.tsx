@@ -20,7 +20,7 @@ function CompletionDate({ book, progress, update }: Actions & { book: BibleBook 
   const { id } = book;
   const saved = progress.completedDates[id];
   const clear = useRef<HTMLButtonElement>(null);
-  const digits = useRef('');
+  const editingYear = useRef(false);
   const incomplete = useRef(false);
   const [invalid, setInvalid] = useState(false);
 
@@ -48,29 +48,29 @@ function CompletionDate({ book, progress, update }: Actions & { book: BibleBook 
       <input
         id="completion-date"
         type="date"
+        min="1000-01-01"
+        max="9999-12-31"
         defaultValue={saved}
+        onInput={(event) => {
+          // Only for Tab navigation. Validity at blur decides whether to save.
+          if (event.currentTarget.validity.rangeUnderflow) editingYear.current = true;
+        }}
         onFocus={() => {
-          digits.current = '';
+          editingYear.current = false;
           incomplete.current = false;
           setInvalid(false);
         }}
         onKeyDown={(event) => {
           const input = event.currentTarget;
           if (event.key === 'Escape') input.value = saved ?? '';
-          if (event.key === 'Tab') {
-            // Chromium can Tab to the picker icon without blurring the input.
-            // Keep normal Tab navigation between unfinished date segments.
-            const year = input.value.split('-')[0];
-            if (!event.shiftKey && (digits.current.length >= 8 || digits.current === year && year)) {
-              const next = input.closest('dialog')?.querySelector<HTMLButtonElement>('.grid button');
-              if (next) {
-                event.preventDefault();
-                next.focus();
-              }
+          // After a complete year Chromium can Tab to its picker icon instead
+          // of leaving the field. Keep native navigation for partial segments.
+          if (event.key === 'Tab' && !event.shiftKey && editingYear.current && input.validity.valid) {
+            const next = input.closest('dialog')?.querySelector<HTMLButtonElement>('.grid button');
+            if (next) {
+              event.preventDefault();
+              next.focus();
             }
-          } else {
-            digits.current = /^\d$/.test(event.key) ? digits.current + event.key : '';
-            incomplete.current = false;
           }
         }}
         onKeyUp={(event) => {
@@ -84,12 +84,10 @@ function CompletionDate({ book, progress, update }: Actions & { book: BibleBook 
             input.value = saved ?? '';
             return;
           }
-          // Chromium zero-pads unfinished years (typing 20 produces 0020).
-          const year = value.split('-')[0];
-          const partialYear = digits.current && year.startsWith('0') &&
-            year !== saved?.split('-')[0] && digits.current.length < 8 && digits.current !== year;
-          if (incomplete.current || !value || !input.validity.valid || partialYear) {
-            setInvalid(!!saved || input.validity.badInput || !!partialYear);
+          // Native date inputs pad partial years ("20" becomes "0020").
+          // The field's year bounds apply regardless of how focus moved.
+          if (incomplete.current || !value || !input.validity.valid) {
+            setInvalid(!!saved || !input.validity.valid);
             input.value = saved ?? '';
             return;
           }
@@ -97,7 +95,7 @@ function CompletionDate({ book, progress, update }: Actions & { book: BibleBook 
             input.value = saved ?? '';
         }}
       />
-      {invalid && <small role="status">Incomplete date. No change saved.</small>}
+      {invalid && <small role="status">Enter a complete date with a year from 1000 to 9999. No change saved.</small>}
     </>
   );
 }
