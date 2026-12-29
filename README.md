@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://dochertydev.github.io/ScriptureSteps/">
-    <img src="images/apple-touch-icon.png" width="150" alt="ScriptureSteps">
+    <img src="public/favicon.svg" width="128" alt="Open ScriptureSteps">
   </a>
 </p>
 
@@ -25,9 +25,9 @@ ScriptureSteps
 
 <br />
 
-<div>
-<img src="images/ScriptureStepsScreenshot.png" alt="ScriptureSteps Screenshot" width="800" style="border-radius: 16px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.2); transform: perspective(1000px) rotateX(2deg); transition: transform 0.3s ease;">
-</div>
+<p align="center">
+  <img src="images/ScriptureStepsScreenshot.png" alt="ScriptureSteps on desktop with a sample bookmark at Luke 8:15, chapter marks, word-weighted progress and the book index" width="900">
+</p>
 
 ---
 
@@ -48,19 +48,17 @@ ScriptureSteps
 
 ## 📄 Overview
 
-ScriptureSteps is a web application designed for users who want to track their Bible reading progress in a more detailed and accurate way. Unlike traditional trackers that simply mark chapters as read, ScriptureSteps calculates progress based on the total word count of each book. This method provides a more granular and representative measure of completion. The application is built with React and TypeScript, runs entirely in the browser, and saves all progress locally to your device, ensuring your data remains private. With features like book and chapter favoriting, completion date tracking, and a current reading position indicator, ScriptureSteps provides a comprehensive Bible reading experience.
+ScriptureSteps saves your place in the Bible down to the verse. As you mark chapters read, it estimates how much of the Bible you’ve covered by word count. Each chapter counts for an equal share of its book’s estimated words.
+
+Your progress stays in this browser’s `localStorage`. No account is required. Progress doesn’t sync across devices, and clearing site data removes it.
 
 ### Features
 
--   **Word-Count Based Tracking:** Progress is calculated based on the word count of each book and chapter, offering a more accurate reflection of your reading journey.
--   **Comprehensive Visuals:** An overall progress bar shows your total progress through the entire Bible, while individual cards for each book display their specific completion status. Track both book and chapter completion counts.
--   **Book & Chapter Favorites:** Mark your favorite books or chapters with a star icon for quick access and organization. View all your favorited content in a dedicated Favorites tab.
--   **Current Reading Position:** Set and track your current reading place by selecting a book, chapter, and verse. Resume reading from exactly where you left off.
--   **Completion Date Tracking:** Record the date you completed each book for a personalized reading history.
--   **Client-Side Storage:** All your reading data is securely saved in your browser's `localStorage`, meaning you don't need an account and your data stays with you.
--   **Book & Chapter Granularity:** Mark entire books as read with a single click or track your progress chapter-by-chapter for more detailed management.
--   **Search & Filter:** Easily find books by name or filter by Old Testament and New Testament.
--   **Modern & Responsive Interface:** A clean and intuitive user interface built with modern web technologies, ensuring a seamless experience on both desktop and mobile devices.
+- Return to your saved verse and see which chapters you’ve finished in that book.
+- Track progress through the whole Bible and each testament, alongside chapter and book totals.
+- Search all 66 books, filter by testament and compare book lengths in the index.
+- Mark individual chapters or entire books as read and record book completion dates.
+- Keep favorite books and chapters together for quick access.
 
 ## 🚀 Quick Start (Local Development)
 
@@ -97,25 +95,18 @@ This project includes a simple build process for local development. **But it is 
 
 ## ⚙️ Usage
 
-Once the application is running, you can start tracking your progress right away.
-
-1.  **View Progress:** The main screen displays an overall progress bar showing your percentage completion, along with a card for each book of the Bible.
-2.  **Set Your Reading Place:** Use the "Current Reading Place" section at the top to select a book, chapter, and verse where you want to resume reading. This information is saved automatically.
-3.  **Interact with Books:** Click on a book's card to expand it and see the list of chapters.
-4.  **Track Chapters:** Click on individual chapter numbers to mark them as read or unread. The overall progress updates based on word count.
-5.  **Favorite Books & Chapters:** Click the star icon on a book card header to add it to your favorites, or hover over a chapter and click its star to favorite specific chapters.
-6.  **Mark Books:** Use the "Check All" button to mark all chapters in a book as read, or "Uncheck All" to clear them.
-7.  **Track Completion Dates:** When you fully complete a book, a date field appears where you can record when you finished it.
-8.  **View Favorites:** Click the "My Favorites" tab to see all your favorited books and chapters in one place.
-9.  **Search & Filter:** Use the search box to find books by name, or use the Old Testament/New Testament filter buttons.
-10. **Automatic Saving:** Your progress, favorites, and reading position are saved automatically every time you make a change.
+1. Choose **Set your place** or **Update place**. Select a book, enter the chapter and verse, then choose **Save place**. This moves your bookmark without marking the chapter read.
+2. Select a chapter number and choose **Mark read** or **Mark unread**. Chapter marks and favorites save immediately.
+3. Open **Books** to search by name or filter by testament. Longer bars represent more words. The green portion shows the share of each book you’ve read.
+4. Select a book to see its chapters. Use **Mark all read** or **Mark all unread** to update the whole book. When all chapters are read, you can enter a **Completion date**.
+5. Choose **Favorite book** or **Favorite chapter** in the relevant details view. Open **Favorites** to jump back to a saved book or chapter.
 
 ## 🛠️ Technologies Used
 
 -   **React:** A JavaScript library for building user interfaces.
 -   **TypeScript:** A typed superset of JavaScript that compiles to plain JavaScript.
 -   **Vite:** A modern frontend build tool that significantly improves the development experience.
--   **Tailwind CSS:** A utility-first CSS framework for rapid UI development (inferred).
+-   **CSS** for responsive layouts and system fonts.
 
 ## 🔒 Security Notes
 
