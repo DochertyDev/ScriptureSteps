@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>ScriptureSteps</title>
+  <rect width="64" height="64" rx="14" fill="#304e40"/>
+  <circle cx="32" cy="24" r="12" fill="#e5b862"/>
+  <path fill="#fcfaf3" stroke="#304e40" stroke-width="4" stroke-linejoin="round"
+        d="M6 22Q20 22 32 30Q44 22 58 22V49Q44 49 32 57Q20 49 6 49Z"/>
+  <path stroke="#304e40" stroke-width="4" d="M32 30V58"/>
+  <path fill="#c48429" d="M42 27Q46 25.5 50 25V42L46 39L42 42Z"/>
+</svg>
