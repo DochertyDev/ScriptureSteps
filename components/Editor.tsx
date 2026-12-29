@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { BIBLE_BOOKS, DEFAULT_MAX_VERSES_PER_CHAPTER } from '../constants';
-import { chapterNumbers } from '../progress';
+import { BIBLE_BOOKS } from '../constants';
+import { verseLimit } from '../verseLimits';
+import { chapterNumbers, Edit } from '../progress';
 import { BibleBook, CurrentPlace, UserProgress } from '../types';
 import { Chapters } from './Chapters';
 
@@ -8,9 +9,95 @@ export type View =
   | { kind: 'favorites' }
   | { kind: 'book'; book: BibleBook }
   | { kind: 'chapter'; book: BibleBook; chapter: number };
-type Actions = { progress: UserProgress; update: (changes: Partial<UserProgress>) => void };
-function toggle<T>(items: T[], value: T) {
-  return items.includes(value) ? items.filter((item) => item !== value) : [...items, value];
+type Actions = { progress: UserProgress; update: (edit: Edit) => Promise<boolean> };
+// Apply the selected state to the latest list, even if another tab already set it.
+function select<T>(items: T[], value: T, selected: boolean) {
+  if (items.includes(value) === selected) return items;
+  return selected ? [...items, value] : items.filter((item) => item !== value);
+}
+
+function CompletionDate({ book, progress, update }: Actions & { book: BibleBook }) {
+  const { id } = book;
+  const saved = progress.completedDates[id];
+  const clear = useRef<HTMLButtonElement>(null);
+  const editingYear = useRef(false);
+  const incomplete = useRef(false);
+  const [invalid, setInvalid] = useState(false);
+
+  function commit(value?: string) {
+    return update((latest) => {
+      if (latest.completedDates[id] !== saved ||
+          latest.completedChapters[id]?.length !== book.chapters) return null;
+      const dates = { ...latest.completedDates };
+      if (value) dates[id] = value;
+      else delete dates[id];
+      return { completedDates: dates };
+    });
+  }
+
+  // The native editor owns incomplete segments. An empty value can mean
+  // "still typing", so only the explicit button may remove a saved date.
+  return (
+    <>
+      <div className="row">
+        <label htmlFor="completion-date">Completion date</label>
+        {saved && (
+          <button ref={clear} onClick={() => commit()}>Clear date</button>
+        )}
+      </div>
+      <input
+        id="completion-date"
+        type="date"
+        min="1000-01-01"
+        max="9999-12-31"
+        defaultValue={saved}
+        onInput={(event) => {
+          // Only for Tab navigation. Validity at blur decides whether to save.
+          if (event.currentTarget.validity.rangeUnderflow) editingYear.current = true;
+        }}
+        onFocus={() => {
+          editingYear.current = false;
+          incomplete.current = false;
+          setInvalid(false);
+        }}
+        onKeyDown={(event) => {
+          const input = event.currentTarget;
+          if (event.key === 'Escape') input.value = saved ?? '';
+          // After a complete year Chromium can Tab to its picker icon instead
+          // of leaving the field. Keep native navigation for partial segments.
+          if (event.key === 'Tab' && !event.shiftKey && editingYear.current && input.validity.valid) {
+            const next = input.closest('dialog')?.querySelector<HTMLButtonElement>('.grid button');
+            if (next) {
+              event.preventDefault();
+              next.focus();
+            }
+          }
+        }}
+        onKeyUp={(event) => {
+          // An unfinished segment such as month "0" can become "01" on blur.
+          if (/^\d$/.test(event.key)) incomplete.current = !event.currentTarget.value;
+        }}
+        onBlur={async (event) => {
+          const input = event.currentTarget;
+          const value = input.value;
+          if (clear.current && event.relatedTarget === clear.current) {
+            input.value = saved ?? '';
+            return;
+          }
+          // Native date inputs pad partial years ("20" becomes "0020").
+          // The field's year bounds apply regardless of how focus moved.
+          if (incomplete.current || !value || !input.validity.valid) {
+            setInvalid(!!saved || !input.validity.valid);
+            input.value = saved ?? '';
+            return;
+          }
+          if (value !== saved && !(await commit(value)) && input.value === value)
+            input.value = saved ?? '';
+        }}
+      />
+      {invalid && <small role="status">Enter a complete date with a year from 1000 to 9999. No change saved.</small>}
+    </>
+  );
 }
 
 function PlaceForm({
@@ -21,29 +108,36 @@ function PlaceForm({
   update,
 }: Actions & {
   initial: Extract<View, { kind: 'chapter' }>;
-  save: (p: CurrentPlace) => void;
+  save: (p: CurrentPlace, original: CurrentPlace | null) => void;
   close: () => void;
 }) {
   const [book, setBook] = useState(initial.book);
   const [number, setNumber] = useState(String(initial.chapter));
   const chapter = Number(number);
   const { id } = book;
-  const place = progress.currentPlace;
+  const [place] = useState(progress.currentPlace);
   const [verse, setVerse] = useState(
     place?.bookId === id && place.chapter === chapter ? String(place.verse) : '1',
   );
   function flip(field: 'completedChapters' | 'favoritedChapters') {
-    const map = progress[field];
-    update({ [field]: { ...map, [id]: toggle(map[id] ?? [], chapter).sort((a, b) => a - b) } });
+    const selected = !progress[field][id]?.includes(chapter);
+    update((latest) => {
+      const map = latest[field];
+      const chapters = select(map[id] ?? [], chapter, selected);
+      return { [field]: { ...map, [id]: [...chapters].sort((a, b) => a - b) } };
+    });
   }
   const read = progress.completedChapters[id]?.includes(chapter);
   const favorite = progress.favoritedChapters[id]?.includes(chapter);
   return (
     <>
+      {JSON.stringify(place) !== JSON.stringify(progress.currentPlace) && (
+        <p role="alert">Your bookmark changed. Reopen the editor to review it before saving.</p>
+      )}
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          save({ bookId: id, chapter, verse: Number(verse) });
+          save({ bookId: id, chapter, verse: Number(verse) }, place);
         }}
       >
         <label>
@@ -84,7 +178,7 @@ function PlaceForm({
               type="number"
               required
               min="1"
-              max={DEFAULT_MAX_VERSES_PER_CHAPTER}
+              max={verseLimit(id, chapter)}
               value={verse}
               onChange={(e) => setVerse(e.target.value)}
             />
@@ -118,8 +212,10 @@ export function Editor({
   initial,
   progress,
   update,
+  warning,
+  onPlaceSaved,
   close,
-}: Actions & { initial: View; close: () => void }) {
+}: Actions & { initial: View; warning: string; onPlaceSaved: () => void; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [history, setHistory] = useState([initial]);
   const view = history[history.length - 1];
@@ -133,16 +229,20 @@ export function Editor({
     dialog.current?.querySelector('h2')?.focus();
     dialog.current?.scrollTo(0, 0);
   }, [view]);
-  const { favoritedBooks, favoritedChapters, completedDates, completedChapters } = progress;
+  const { favoritedBooks, favoritedChapters, completedChapters } = progress;
   function details(book: BibleBook) {
     const id = book.id;
     const count = completedChapters[id]?.length ?? 0;
     const full = count === book.chapters;
     function markBook() {
-      const marks = { ...completedChapters };
-      if (full) delete marks[id];
-      else marks[id] = chapterNumbers(book);
-      update({ completedChapters: marks });
+      update((latest) => {
+        if (String(latest.completedChapters[id] ?? []) !== String(completedChapters[id] ?? []))
+          return null;
+        const marks = { ...latest.completedChapters };
+        if (full) delete marks[id];
+        else marks[id] = chapterNumbers(book);
+        return { completedChapters: marks };
+      });
     }
     return (
       <>
@@ -150,25 +250,20 @@ export function Editor({
           {count} of {book.chapters} chapters read. About {book.wordCount.toLocaleString()} words.
         </p>
         <nav>
-          <button onClick={() => update({ favoritedBooks: toggle(favoritedBooks, id) })}>
+          <button onClick={() => update((latest) => ({
+            favoritedBooks: select(latest.favoritedBooks, id, !favoritedBooks.includes(id)),
+          }))}>
             {favoritedBooks.includes(id) ? '★ Unfavorite book' : '☆ Favorite book'}
           </button>
           <button onClick={markBook}>{full ? 'Mark all unread' : 'Mark all read'}</button>
         </nav>
         {full && (
-          <label>
-            Completion date
-            <input
-              type="date"
-              value={completedDates[id] ?? ''}
-              onChange={(e) => {
-                const dates = { ...completedDates };
-                if (e.target.value) dates[id] = e.target.value;
-                else delete dates[id];
-                update({ completedDates: dates });
-              }}
-            />
-          </label>
+          <CompletionDate
+            key={id + (progress.completedDates[id] ?? '')}
+            book={book}
+            progress={progress}
+            update={update}
+          />
         )}
         <Chapters
           book={book}
@@ -196,6 +291,7 @@ export function Editor({
           ✕
         </button>
       </div>
+      {warning && <p role="alert">{warning}</p>}
       {history.length > 1 && (
         <button onClick={() => setHistory(history.slice(0, -1))}>‹ Back</button>
       )}
@@ -228,9 +324,15 @@ export function Editor({
           initial={view}
           close={close}
           update={update}
-          save={(currentPlace) => {
-            update({ currentPlace });
-            close();
+          save={async (currentPlace, original) => {
+            const saved = await update((latest) =>
+              JSON.stringify(latest.currentPlace) === JSON.stringify(original)
+                ? { currentPlace } : null,
+            );
+            if (saved) {
+              onPlaceSaved();
+              close();
+            }
           }}
         />
       )}

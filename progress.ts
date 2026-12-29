@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { validProgress } from './backup';
 import { BIBLE_BOOKS } from './constants';
+import { key, withStorage } from './storage';
 import { BibleBook, UserProgress } from './types';
 
-const key = 'scripture_steps_progress';
 export const chapterNumbers = (book: BibleBook) =>
   Array.from({ length: book.chapters }, (_, i) => i + 1);
 export const emptyProgress = (): UserProgress => ({
@@ -14,61 +15,105 @@ export const emptyProgress = (): UserProgress => ({
   lastUpdated: new Date().toISOString(),
 });
 
-function load() {
+export type Snapshot = { raw: string | null; progress: UserProgress };
+export type Edit = (latest: UserProgress) => Partial<UserProgress> | null;
+
+export function readProgress(raw = localStorage.getItem(key)): Snapshot {
   const progress = emptyProgress();
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw === null) return { progress, blocked: false };
-    const saved = JSON.parse(raw);
-    if (Array.isArray(saved.completedBookIds)) {
-      for (const book of BIBLE_BOOKS) {
-        if (saved.completedBookIds.includes(book.id))
-          progress.completedChapters[book.id] = chapterNumbers(book);
-      }
-    } else {
-      if (!saved.completedChapters || typeof saved.completedChapters !== 'object') throw Error();
-      Object.assign(progress, saved);
-      if (
-        !Array.isArray(progress.favoritedBooks) ||
-        !progress.favoritedChapters ||
-        !progress.completedDates
-      )
-        throw Error();
-      for (const map of [progress.completedChapters, progress.favoritedChapters]) {
-        if (!Object.values(map).every(Array.isArray)) throw Error();
-      }
+  if (raw === null) return { raw, progress };
+  const saved = JSON.parse(raw);
+  if (Array.isArray(saved.completedBookIds)) {
+    for (const book of BIBLE_BOOKS) {
+      if (saved.completedBookIds.includes(book.id))
+        progress.completedChapters[book.id] = chapterNumbers(book);
     }
-    return { progress, blocked: false };
+    if (saved.lastUpdated) progress.lastUpdated = saved.lastUpdated;
+  } else {
+    if (!saved.completedChapters) throw Error();
+    Object.assign(progress, saved);
+  }
+  // Old versions allowed any verse up to 176. Let readers correct such a bookmark.
+  if (!validProgress(progress, true)) throw Error();
+  return { raw, progress };
+}
+
+const unreadable = 'Cannot read saved progress. The stored record has been left untouched.';
+const changed = 'Progress changed in another tab. Review the latest progress and try again.';
+
+function load() {
+  try {
+    return { ...readProgress(), warning: '' };
   } catch {
-    // Never replace a record that could not be read with an empty one.
-    return { progress: emptyProgress(), blocked: true };
+    return { raw: null, progress: emptyProgress(), warning: unreadable };
   }
 }
 
+// Every writer takes the same origin-wide lock. Never persist an initial render,
+// a storage notification, or an entire stale UI snapshot as an ordinary edit.
 export function useProgress() {
-  const [{ progress, blocked }, setState] = useState(load);
-  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState(load);
   useEffect(() => {
-    if (blocked) return;
-    try {
-      localStorage.setItem(key, JSON.stringify(progress));
-      setFailed(false);
-    } catch {
-      setFailed(true);
+    function notify(event: StorageEvent) {
+      if (event.key !== null && event.key !== key) return;
+      setState((old) => old.raw === event.newValue ? old : {
+        ...old, warning: 'Progress changed in another tab. Reload to see the latest copy.',
+      });
     }
-  }, [progress, blocked]);
-  function update(changes: Partial<UserProgress>) {
-    const lastUpdated = new Date().toISOString();
-    setState((old) => ({ ...old, progress: { ...old.progress, ...changes, lastUpdated } }));
+    window.addEventListener('storage', notify);
+    return () => window.removeEventListener('storage', notify);
+  }, []);
+
+  async function write(edit: Edit, preview?: Snapshot, signal?: AbortSignal) {
+    return withStorage(async (current, commit) => {
+      let latest: Snapshot;
+      try {
+        latest = readProgress(current);
+      } catch {
+        throw Error(unreadable);
+      }
+      if (preview && preview.raw !== latest.raw)
+        throw Error('Progress changed. Cancel and open the backup again to compare the latest copy.');
+      const changes = edit(latest.progress);
+      if (!changes || (!preview && latest.raw === null && state.raw !== null)) {
+        setState({ ...latest, warning: changed });
+        return false;
+      }
+      // A stale "Mark read" may already have been satisfied by a restore.
+      // Refresh this tab without changing the restored timestamp or record.
+      if (!preview && JSON.stringify({ ...latest.progress, ...changes }) === latest.raw) {
+        setState({ ...latest, warning: '' });
+        return true;
+      }
+      const progress = preview
+        ? { ...latest.progress, ...changes }
+        : { ...latest.progress, ...changes, lastUpdated: new Date().toISOString() };
+      if (!validProgress(progress, !preview && !('currentPlace' in changes)))
+        throw Error('Check your reading progress and bookmark before saving.');
+      const raw = JSON.stringify(progress);
+      await commit(raw);
+      setState({ raw, progress, warning: '' });
+      return true;
+    }, signal);
   }
+
+  async function update(edit: Edit) {
+    try {
+      return await write(edit);
+    } catch (err) {
+      const warning = err instanceof Error && !(err instanceof DOMException) && err.message
+        ? err.message : 'Changes could not be saved. Check browser storage and try again.';
+      setState((old) => ({ ...old, warning }));
+      return false;
+    }
+  }
+
   return {
-    progress,
+    progress: state.progress,
+    warning: state.warning,
     update,
-    warning: blocked
-      ? 'Saved progress could not be read. It has been left untouched. Changes here will not be saved.'
-      : failed
-        ? 'Changes could not be saved in this browser.'
-        : '',
+    clear: () => update(() => localStorage.getItem(key) === state.raw ? emptyProgress() : null),
+    restore: (backup: UserProgress, preview: Snapshot, signal: AbortSignal) =>
+      write(() => backup, preview, signal),
   };
 }
 
