@@ -231,8 +231,6 @@ export function Editor({
           save={(currentPlace) => {
             update({ currentPlace });
             close();
-            document.getElementById('place')?.focus();
-            window.scrollTo(0, 0);
           }}
         />
       )}

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { UserProgress } from './types';
 import { BIBLE_BOOKS } from './constants';
 import { emptyProgress, useProgress } from './progress';
 import { BookIndex } from './components/BookIndex';
@@ -7,8 +8,24 @@ import { Editor, View } from './components/Editor';
 import { Progress } from './components/Progress';
 
 export default function App() {
-  const { progress, update, warning } = useProgress();
+  const { progress, update: updateProgress, warning } = useProgress();
   const [view, open] = useState<View | null>(null);
+  const placeButton = useRef<HTMLButtonElement>(null);
+  const focusPlace = useRef(false);
+
+  function update(changes: Partial<UserProgress>) {
+    if ('currentPlace' in changes) focusPlace.current = true;
+    updateProgress(changes);
+  }
+
+  // Wait for the dialog to release focus and the saved place to render.
+  useLayoutEffect(() => {
+    if (view || !focusPlace.current) return;
+    focusPlace.current = false;
+    placeButton.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [progress, view]);
+
   const place = progress.currentPlace;
   const book = BIBLE_BOOKS.find((b) => b.id === place?.bookId) ?? BIBLE_BOOKS[0];
   const details = () => open({ kind: 'book', book });
@@ -23,7 +40,6 @@ export default function App() {
       )
     ) {
       update(emptyProgress());
-      window.scrollTo(0, 0);
     }
   }
   return (
@@ -63,6 +79,7 @@ export default function App() {
             </h1>
             <nav>
               <button
+                ref={placeButton}
                 id="place"
                 className="primary"
                 onClick={() => open({ kind: 'chapter', book, chapter: place?.chapter ?? 1 })}
