@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { downloadBackup, readBackup } from '../backup';
 import { BIBLE_BOOKS } from '../constants';
+import { withStorage } from '../storage';
+import { readProgress, Snapshot } from '../progress';
 import type { UserProgress } from '../types';
 
 function summary(progress: UserProgress) {
@@ -15,10 +17,11 @@ function summary(progress: UserProgress) {
   };
 }
 
-type Props = { progress: UserProgress; restore: (value: UserProgress) => void };
-type Preview = { name: string; progress: UserProgress };
+type Props = { restore: (value: UserProgress, preview: Snapshot, signal: AbortSignal) => Promise<boolean> };
+type Preview = { name: string; progress: UserProgress; current: Snapshot };
 
-export function Backup({ progress, restore }: Props) {
+export function Backup({ restore }: Props) {
+  const pending = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -42,36 +45,47 @@ export function Backup({ progress, restore }: Props) {
     setMessage('');
     setReading(true);
     try {
-      setPreview({ name: file.name, progress: await readBackup(file) });
+      const progress = await readBackup(file);
+      setPreview({ name: file.name, progress, current: await withStorage(readProgress) });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not read this backup.');
+      setError(err instanceof Error && err.message && !(err instanceof SyntaxError)
+        ? err.message : 'Cannot compare this backup with saved progress.');
     } finally {
       setReading(false);
     }
   }
 
-  function save() {
+  async function save() {
     setError('');
     setMessage('');
     try {
-      downloadBackup(progress);
+      const latest = await withStorage(readProgress);
+      downloadBackup(latest.progress);
+      if (preview && latest.raw !== preview.current.raw)
+        setError('The download uses the latest copy. Cancel and reopen to refresh this comparison.');
     } catch {
-      setError('Could not save a backup. Check your progress and browser settings.');
+      setError('Cannot save a backup. Check storage and your saved chapter and verse.');
     }
   }
 
   function cancel() {
+    pending.current?.abort();
+    pending.current = null;
     setPreview(null);
     setError('');
   }
 
-  function replace() {
-    if (!preview) return;
+  async function replace() {
+    if (!preview || pending.current) return;
+    const request = new AbortController();
+    pending.current = request;
     try {
-      restore(preview.progress);
+      await restore(preview.progress, preview.current, request.signal);
       cancel();
       setMessage('Progress restored in this browser.');
     } catch (err) {
+      if (request.signal.aborted) return;
+      pending.current = null;
       setError(err instanceof Error && !(err instanceof DOMException)
         ? err.message
         : 'Could not restore progress. Check browser storage and try again.');
@@ -124,7 +138,7 @@ export function Backup({ progress, restore }: Props) {
               <tr><td /><th scope="col">This browser</th><th scope="col">Backup</th></tr>
             </thead>
             <tbody>
-              {Object.entries(summary(progress)).map(([label, value]) => (
+              {Object.entries(summary(preview.current.progress)).map(([label, value]) => (
                 <tr key={label}>
                   <th scope="row">{label}</th>
                   <td>{value}</td>

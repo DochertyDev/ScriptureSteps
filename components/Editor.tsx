@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { BIBLE_BOOKS, DEFAULT_MAX_VERSES_PER_CHAPTER } from '../constants';
-import { chapterNumbers } from '../progress';
+import { BIBLE_BOOKS } from '../constants';
+import { verseLimit } from '../verseLimits';
+import { chapterNumbers, Edit } from '../progress';
 import { BibleBook, CurrentPlace, UserProgress } from '../types';
 import { Chapters } from './Chapters';
 
@@ -8,9 +9,11 @@ export type View =
   | { kind: 'favorites' }
   | { kind: 'book'; book: BibleBook }
   | { kind: 'chapter'; book: BibleBook; chapter: number };
-type Actions = { progress: UserProgress; update: (changes: Partial<UserProgress>) => void };
-function toggle<T>(items: T[], value: T) {
-  return items.includes(value) ? items.filter((item) => item !== value) : [...items, value];
+type Actions = { progress: UserProgress; update: (edit: Edit) => Promise<boolean> };
+// Apply the selected state to the latest list, even if another tab already set it.
+function select<T>(items: T[], value: T, selected: boolean) {
+  if (items.includes(value) === selected) return items;
+  return selected ? [...items, value] : items.filter((item) => item !== value);
 }
 
 function PlaceForm({
@@ -21,29 +24,36 @@ function PlaceForm({
   update,
 }: Actions & {
   initial: Extract<View, { kind: 'chapter' }>;
-  save: (p: CurrentPlace) => void;
+  save: (p: CurrentPlace, original: CurrentPlace | null) => void;
   close: () => void;
 }) {
   const [book, setBook] = useState(initial.book);
   const [number, setNumber] = useState(String(initial.chapter));
   const chapter = Number(number);
   const { id } = book;
-  const place = progress.currentPlace;
+  const [place] = useState(progress.currentPlace);
   const [verse, setVerse] = useState(
     place?.bookId === id && place.chapter === chapter ? String(place.verse) : '1',
   );
   function flip(field: 'completedChapters' | 'favoritedChapters') {
-    const map = progress[field];
-    update({ [field]: { ...map, [id]: toggle(map[id] ?? [], chapter).sort((a, b) => a - b) } });
+    const selected = !progress[field][id]?.includes(chapter);
+    update((latest) => {
+      const map = latest[field];
+      const chapters = select(map[id] ?? [], chapter, selected);
+      return { [field]: { ...map, [id]: [...chapters].sort((a, b) => a - b) } };
+    });
   }
   const read = progress.completedChapters[id]?.includes(chapter);
   const favorite = progress.favoritedChapters[id]?.includes(chapter);
   return (
     <>
+      {JSON.stringify(place) !== JSON.stringify(progress.currentPlace) && (
+        <p role="alert">Your bookmark changed. Reopen the editor to review it before saving.</p>
+      )}
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          save({ bookId: id, chapter, verse: Number(verse) });
+          save({ bookId: id, chapter, verse: Number(verse) }, place);
         }}
       >
         <label>
@@ -84,7 +94,7 @@ function PlaceForm({
               type="number"
               required
               min="1"
-              max={DEFAULT_MAX_VERSES_PER_CHAPTER}
+              max={verseLimit(id, chapter)}
               value={verse}
               onChange={(e) => setVerse(e.target.value)}
             />
@@ -118,8 +128,10 @@ export function Editor({
   initial,
   progress,
   update,
+  warning,
+  onPlaceSaved,
   close,
-}: Actions & { initial: View; close: () => void }) {
+}: Actions & { initial: View; warning: string; onPlaceSaved: () => void; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [history, setHistory] = useState([initial]);
   const view = history[history.length - 1];
@@ -139,10 +151,14 @@ export function Editor({
     const count = completedChapters[id]?.length ?? 0;
     const full = count === book.chapters;
     function markBook() {
-      const marks = { ...completedChapters };
-      if (full) delete marks[id];
-      else marks[id] = chapterNumbers(book);
-      update({ completedChapters: marks });
+      update((latest) => {
+        if (String(latest.completedChapters[id] ?? []) !== String(completedChapters[id] ?? []))
+          return null;
+        const marks = { ...latest.completedChapters };
+        if (full) delete marks[id];
+        else marks[id] = chapterNumbers(book);
+        return { completedChapters: marks };
+      });
     }
     return (
       <>
@@ -150,7 +166,9 @@ export function Editor({
           {count} of {book.chapters} chapters read. About {book.wordCount.toLocaleString()} words.
         </p>
         <nav>
-          <button onClick={() => update({ favoritedBooks: toggle(favoritedBooks, id) })}>
+          <button onClick={() => update((latest) => ({
+            favoritedBooks: select(latest.favoritedBooks, id, !favoritedBooks.includes(id)),
+          }))}>
             {favoritedBooks.includes(id) ? '★ Unfavorite book' : '☆ Favorite book'}
           </button>
           <button onClick={markBook}>{full ? 'Mark all unread' : 'Mark all read'}</button>
@@ -162,10 +180,15 @@ export function Editor({
               type="date"
               value={completedDates[id] ?? ''}
               onChange={(e) => {
-                const dates = { ...completedDates };
-                if (e.target.value) dates[id] = e.target.value;
-                else delete dates[id];
-                update({ completedDates: dates });
+                const value = e.target.value;
+                update((latest) => {
+                  if (latest.completedDates[id] !== completedDates[id] ||
+                      latest.completedChapters[id]?.length !== book.chapters) return null;
+                  const dates = { ...latest.completedDates };
+                  if (value) dates[id] = value;
+                  else delete dates[id];
+                  return { completedDates: dates };
+                });
               }}
             />
           </label>
@@ -196,6 +219,7 @@ export function Editor({
           ✕
         </button>
       </div>
+      {warning && <p role="alert">{warning}</p>}
       {history.length > 1 && (
         <button onClick={() => setHistory(history.slice(0, -1))}>‹ Back</button>
       )}
@@ -228,9 +252,15 @@ export function Editor({
           initial={view}
           close={close}
           update={update}
-          save={(currentPlace) => {
-            update({ currentPlace });
-            close();
+          save={async (currentPlace, original) => {
+            const saved = await update((latest) =>
+              JSON.stringify(latest.currentPlace) === JSON.stringify(original)
+                ? { currentPlace } : null,
+            );
+            if (saved) {
+              onPlaceSaved();
+              close();
+            }
           }}
         />
       )}

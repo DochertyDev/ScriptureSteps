@@ -5,7 +5,7 @@ from pathlib import Path
 from shutil import which
 from threading import Thread
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 class BuildHandler(SimpleHTTPRequestHandler):
@@ -33,7 +33,7 @@ def check(page, url, width):
         page.wait_for_selector('dialog', state='detached')
         if action != 'Save place':
             assert row.evaluate('el => el === document.activeElement'), action
-            assert page.inner_text('h1') == 'Choose a place'
+            expect(page.locator('h1')).to_have_text('Choose a place')
 
     def focused_at_top(label):
         focus = page.evaluate('''() => {
@@ -56,7 +56,7 @@ def check(page, url, width):
     assert page.inner_text('h1') == 'Luke 1:1'
     page.once('dialog', lambda dialog: dialog.accept())
     clear.press('Enter')
-    assert page.inner_text('h1') == 'Choose a place'
+    expect(page.locator('h1')).to_have_text('Choose a place')
     reset = focused_at_top('Set your place')
     assert saved and next_control == 'View chapters' and reset, (saved, next_control, reset)
 

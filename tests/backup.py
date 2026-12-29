@@ -51,7 +51,7 @@ def check(browser, url, width, height):
     for tab in (source, page):
         tab.set_default_timeout(4000)
         tab.goto(url)
-        tab.wait_for_function('k => localStorage.getItem(k)', arg=KEY)
+        tab.wait_for_selector('#place')
     source.evaluate('([k,p]) => localStorage.setItem(k, JSON.stringify(p))', [KEY, SAMPLE])
     source.reload()
     expect(source.locator('h1')).to_have_text('Luke 8:15')
@@ -132,11 +132,13 @@ def check(browser, url, width, height):
     page.reload()
     choose(page, other)
     button(page, 'Replace progress').click()
+    expect(dialog).not_to_be_visible()
     page.reload()
     assert download(page) == other
     expect(page.locator('h1')).to_have_text('Luke 14:3')
     choose(page, empty)
     button(page, 'Replace progress').click()
+    expect(dialog).not_to_be_visible()
     page.reload()
     assert download(page) == empty
     page.close()

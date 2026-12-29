@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { UserProgress } from './types';
 import { BIBLE_BOOKS } from './constants';
-import { emptyProgress, useProgress } from './progress';
+import { useProgress } from './progress';
 import { Backup } from './components/Backup';
 import { BookIndex } from './components/BookIndex';
 import { Chapters } from './components/Chapters';
@@ -9,15 +8,10 @@ import { Editor, View } from './components/Editor';
 import { Progress } from './components/Progress';
 
 export default function App() {
-  const { progress, update: updateProgress, restore, warning } = useProgress();
+  const { progress, update, clear: clearProgress, restore, warning } = useProgress();
   const [view, open] = useState<View | null>(null);
   const placeButton = useRef<HTMLButtonElement>(null);
   const focusPlace = useRef(false);
-
-  function update(changes: Partial<UserProgress>) {
-    if ('currentPlace' in changes) focusPlace.current = true;
-    updateProgress(changes);
-  }
 
   // Wait for the dialog to release focus and the saved place to render.
   useLayoutEffect(() => {
@@ -34,13 +28,16 @@ export default function App() {
     document.querySelector('.index')?.scrollIntoView();
     document.getElementById('search')?.focus({ preventScroll: true });
   }
-  function clear() {
+  async function clear() {
     if (
       window.confirm(
         'Clear all reading progress, dates, favorites and your saved place? This cannot be undone.',
       )
     ) {
-      update(emptyProgress());
+      if (await clearProgress()) {
+        placeButton.current?.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
     }
   }
   return (
@@ -110,14 +107,15 @@ export default function App() {
           </section>
           <Progress marks={progress.completedChapters} />
         </div>
-        <Backup progress={progress} restore={restore} />
+        <Backup restore={restore} />
         <BookIndex progress={progress} open={(book) => open({ kind: 'book', book })} />
       </main>
       <footer className="row">
         Progress is stored only in this browser.<button onClick={clear}>Clear progress</button>
       </footer>
       {view && (
-        <Editor initial={view} progress={progress} update={update} close={() => open(null)} />
+        <Editor initial={view} progress={progress} warning={warning}
+          update={update} onPlaceSaved={() => { focusPlace.current = true; }} close={() => open(null)} />
       )}
     </div>
   );

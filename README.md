@@ -109,7 +109,15 @@ This project includes a simple build process for local development. **But it is 
 3. Compare **This browser** with **Backup**. Choose **Save current progress first** if you want a copy of the existing progress. Check that the download finished before continuing.
 4. Choose **Replace progress** to overwrite this browser’s record, or **Cancel** to leave it unchanged. Restoring replaces the whole record, including when the backup is empty. It does not merge records or keep devices in sync.
 
-ScriptureSteps reads the file locally. It checks the backup format, version and progress before offering a preview. If the saved record changes in another tab, reload and compare again before restoring.
+ScriptureSteps reads the file locally. It checks the backup format, version and progress before offering a preview. If the saved record changes during preview, cancel and open the file again. Both download buttons use the latest saved record.
+
+### Multiple tabs and bookmarks
+
+Individual chapter marks and favorites apply to the latest saved copy. If another tab changes the same bookmark, completion date or book being marked in bulk, review the updated record before retrying. Clearing progress also requires a current view. Close tabs running older versions before restoring.
+
+Saving and backup require HTTPS or localhost, Web Locks, IndexedDB and browser storage. Progress stays in `localStorage`. IndexedDB stores a digest so tabs can detect stale copies. If the browser cannot verify the latest copy, close other tabs and reload before trying again.
+
+The editor and backups use local chapter limits from the default numbering in [Bible Passage Reference Parser 3.2.0](https://www.npmjs.com/package/bible-passage-reference-parser/v/3.2.0) ([MIT license](public/verse-limits-license.txt)). Editions can number verses differently. These limits check the range of a reference only. If an older saved verse exceeds the limit, use **Update place** to correct it before exporting. The app does not change that bookmark automatically.
 
 ## 🛠️ Technologies Used
 

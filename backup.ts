@@ -1,4 +1,5 @@
-import { BIBLE_BOOKS, DEFAULT_MAX_VERSES_PER_CHAPTER } from './constants';
+import { BIBLE_BOOKS } from './constants';
+import { verseLimit } from './verseLimits';
 import type { UserProgress } from './types';
 
 const books = new Map(BIBLE_BOOKS.map((book) => [book.id, book]));
@@ -13,7 +14,7 @@ function fields(value: Record<string, unknown>, keys: string[]) {
   return Object.keys(value).length === keys.length && keys.every((k) => Object.hasOwn(value, k));
 }
 
-function inRange(value: unknown, max: number) {
+function inRange(value: unknown, max: number): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= max;
 }
 
@@ -28,12 +29,12 @@ function chapterMap(value: unknown) {
   });
 }
 
-function validPlace(place: unknown) {
+function validPlace(place: unknown, legacy: boolean) {
   if (place === null) return true;
   if (!record(place) || !fields(place, ['bookId', 'chapter', 'verse'])) return false;
   const book = typeof place.bookId === 'string' && books.get(place.bookId);
   return !!book && inRange(place.chapter, book.chapters) &&
-    inRange(place.verse, DEFAULT_MAX_VERSES_PER_CHAPTER);
+    inRange(place.verse, legacy ? 176 : verseLimit(book.id, place.chapter));
 }
 
 function validDate(value: unknown, timestamp = false) {
@@ -43,7 +44,7 @@ function validDate(value: unknown, timestamp = false) {
     new Date(iso).toISOString() === iso;
 }
 
-function validProgress(p: unknown): p is UserProgress {
+export function validProgress(p: unknown, legacy = false): p is UserProgress {
   return record(p) && fields(p, [
     'completedChapters', 'favoritedChapters', 'favoritedBooks',
     'completedDates', 'currentPlace', 'lastUpdated',
@@ -51,7 +52,7 @@ function validProgress(p: unknown): p is UserProgress {
     unique(p.favoritedBooks, (id) => typeof id === 'string' && books.has(id)) &&
     record(p.completedDates) && Object.entries(p.completedDates).every(
       ([id, date]) => books.has(id) && validDate(date),
-    ) && validPlace(p.currentPlace) && validDate(p.lastUpdated, true);
+    ) && validPlace(p.currentPlace, legacy) && validDate(p.lastUpdated, true);
 }
 
 export async function readBackup(file: File): Promise<UserProgress> {
@@ -70,7 +71,7 @@ export async function readBackup(file: File): Promise<UserProgress> {
 }
 
 export function downloadBackup(progress: UserProgress) {
-  if (!validProgress(progress)) throw Error('Could not verify the current progress.');
+  if (!validProgress(progress)) throw Error('Check your saved chapter and verse before saving a backup.');
   const json = JSON.stringify({ format, version, progress }, null, 2);
   const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   const link = document.createElement('a');
