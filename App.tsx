@@ -3,6 +3,7 @@ import { BIBLE_BOOKS } from './constants';
 import { useProgress } from './progress';
 import { Backup } from './components/Backup';
 import { BookIndex } from './components/BookIndex';
+import { ContinueReading } from './components/ContinueReading';
 import { Chapters } from './components/Chapters';
 import { Editor, View } from './components/Editor';
 import { Progress } from './components/Progress';
@@ -75,11 +76,13 @@ export default function App() {
             <h1 className={!place || book.name.length > 7 ? 'long' : ''}>
               {place ? book.name + ' ' + place.chapter + ':' + place.verse : 'Choose a place'}
             </h1>
+            <ContinueReading progress={progress} update={update}
+              onSaved={() => placeButton.current?.focus()} />
             <nav>
               <button
                 ref={placeButton}
                 id="place"
-                className="primary"
+                className={place ? undefined : 'primary'}
                 onClick={() => open({ kind: 'chapter', book, chapter: place?.chapter ?? 1 })}
               >
                 {place ? 'Update place' : 'Set your place'}

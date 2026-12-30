@@ -3,6 +3,7 @@ import { BIBLE_BOOKS } from '../constants';
 import { verseLimit } from '../verseLimits';
 import { chapterNumbers, Edit } from '../progress';
 import { BibleBook, CurrentPlace, UserProgress } from '../types';
+import { ContinueReading } from './ContinueReading';
 import { Chapters } from './Chapters';
 
 export type View =
@@ -104,10 +105,12 @@ function PlaceForm({
   progress,
   initial,
   save,
+  onSaved,
   close,
   update,
 }: Actions & {
   initial: Extract<View, { kind: 'chapter' }>;
+  onSaved: () => void;
   save: (p: CurrentPlace, original: CurrentPlace | null) => void;
   close: () => void;
 }) {
@@ -193,6 +196,11 @@ function PlaceForm({
       </form>
       {Number.isInteger(chapter) && chapter >= 1 && chapter <= book.chapters && (
         <div className="actions">
+          {place?.bookId === id && place.chapter === chapter &&
+            JSON.stringify(place) === JSON.stringify(progress.currentPlace) &&
+            Number.isInteger(Number(verse)) && Number(verse) >= 1 && Number(verse) <= verseLimit(id, chapter) && (
+              <ContinueReading progress={progress} update={update} onSaved={onSaved} />
+            )}
           <nav>
             <button onClick={() => flip('completedChapters')}>
               {read ? '✓ Mark unread' : 'Mark read'}
@@ -230,6 +238,10 @@ export function Editor({
     dialog.current?.scrollTo(0, 0);
   }, [view]);
   const { favoritedBooks, favoritedChapters, completedChapters } = progress;
+  function savedPlace() {
+    onPlaceSaved();
+    close();
+  }
   function details(book: BibleBook) {
     const id = book.id;
     const count = completedChapters[id]?.length ?? 0;
@@ -324,15 +336,13 @@ export function Editor({
           initial={view}
           close={close}
           update={update}
+          onSaved={savedPlace}
           save={async (currentPlace, original) => {
             const saved = await update((latest) =>
               JSON.stringify(latest.currentPlace) === JSON.stringify(original)
                 ? { currentPlace } : null,
             );
-            if (saved) {
-              onPlaceSaved();
-              close();
-            }
+            if (saved) savedPlace();
           }}
         />
       )}

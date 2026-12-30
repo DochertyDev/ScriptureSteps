@@ -86,6 +86,11 @@ button.primary,
   padding: 0 19px;
   min-height: 48px;
 }
+button.continue {
+  display: block;
+  margin-bottom: 6px;
+  max-width: 100%;
+}
 .wrap {
   width: min(1140px, 91%);
   margin: auto;
